@@ -1,37 +1,42 @@
 # AirDrop Web
 
-A cross-platform, AirDrop-inspired file-sharing experience for iOS, Android and Windows.
+A real browser-to-browser file transfer application for Android, iOS and Windows browsers.
 
-## Current status
+## What works
 
-This repository currently contains the responsive UI prototype. It supports file selection and drag-and-drop previews, but **does not yet discover nearby devices or transfer files**. Those features require a signaling/discovery service and browser/native platform integration.
+- A Node.js + Socket.IO signaling server creates temporary six-digit rooms.
+- A second browser joins with the code; the server connects the two peers.
+- Files are transferred using a WebRTC DataChannel (peer-to-peer where the network permits).
+- The signaling server does **not** receive file bytes.
+- Files are chunked, transferred with backpressure, reconstructed under their original filename/MIME type, and checked using SHA-256 before being offered for download.
+- Multiple files, drag-and-drop, progress and connection status.
 
-## Product goals
+## Run it
 
-- Preserve original bytes: no image compression, video transcoding or file conversion.
-- Verify every received file with SHA-256.
-- Support chunked transfers, progress, retries and resume.
-- Require receiver approval before transfer.
-- Pair using a short-lived one-time code as a fallback.
-- Prefer direct peer-to-peer WebRTC DataChannels; use TURN relay only when direct connectivity fails.
-- Use LAN discovery through a companion app/native helper where browser restrictions prevent discovery.
+Requirements: Node.js 20 or newer.
 
-## Platform constraints
+```bash
+npm install
+npm start
+```
 
-A website cannot reliably perform AirDrop-equivalent background nearby discovery on every iOS, Android and Windows browser. iOS Safari also restricts local-network and background behavior. A production release should combine the PWA/web UI with platform-specific discovery helpers (for example, Android NSD and Windows mDNS/Bonjour-compatible discovery; iOS local-network discovery in a companion app), plus a small signaling service. The same browser UI can then handle pairing and transfer where supported.
+Open `http://localhost:3000` in two browser windows or two devices that can reach the server. On device A choose **Create receiving / sharing room**. On device B enter the six-digit code and choose **Join**. Once connected, select files on either device and press **Send selected files**. The receiver downloads each verified file.
 
-## Run locally
+For two phones/computers on the same Wi-Fi, run the server on a computer and open its LAN address (for example `http://192.168.1.20:3000`) on both devices. Allow the server through the computer firewall. This is local-network operation; internet access is not needed for the signaling path when both devices can reach the local server. Browser WebRTC support and local-network permissions vary by platform.
 
-Open `index.html` in a modern browser, or serve the repository with any static web server.
+## Deployment
 
-## Planned architecture
+Deploy as a **long-running Node.js service** on a host that supports WebSocket/Socket.IO connections (for example Render, Railway, Fly.io, or a VPS). Set the start command to `npm start`. Do not deploy this Socket.IO server as a static-only site or ordinary serverless function. Use HTTPS in production.
 
-1. Web UI / PWA: device list, pairing, file picker, receive approval and transfer progress.
-2. Signaling: authenticated WebSocket service exchanging WebRTC offer/answer/ICE messages and short-lived pairing codes. Signaling carries no file contents.
-3. Discovery: local-network mDNS/Bonjour or native platform discovery helpers; browser-only fallback is manual code / QR.
-4. Transfer: WebRTC DataChannel, bounded chunks, backpressure, per-chunk acknowledgement, retry/resume and SHA-256 verification.
-5. Relay fallback: TURN for networks where direct peer-to-peer is blocked. Relay traffic should be encrypted end-to-end by WebRTC DTLS.
+## Important platform and network limitations
 
-## Important
+- Browser pages cannot provide universal AirDrop-style automatic discovery. This implementation uses a six-digit pairing code and a live signaling service.
+- WebRTC uses STUN to attempt direct connectivity. Some networks require a TURN relay; configure a TURN service in `rtcConfig.iceServers` in `index.html` for reliable connectivity behind restrictive NATs. TURN relays encrypted WebRTC packets but consumes relay bandwidth.
+- iOS Safari must remain open during transfers; background transfer is not guaranteed. Large transfers depend on browser memory and device limits.
+- A browser website cannot receive files in the background or integrate with the native AirDrop share sheet like a native app.
+- The transfer preserves file bytes; SHA-256 is checked before marking a file verified. If the hash fails, the receiver does not offer the file as successful.
+- The six-digit room code is temporary and intended for two devices. Share it only with the intended recipient.
 
-“Lossless” means transferring the original file bytes unchanged. A successful implementation must verify the received file hash against the sender's hash before marking a transfer complete.
+## Security notes
+
+Use HTTPS for public deployment. Pairing rooms are temporary and in-memory; restarting the service clears them. For a public production service, add rate limits, abuse protection, room expiry, authentication/consent UX, TURN credentials and operational monitoring. Do not expose the signaling server without these protections to an untrusted large audience.
