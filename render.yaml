@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: airdrop-signaling
+    runtime: node
+    rootDir: signaling
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
