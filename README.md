@@ -1,46 +1,53 @@
 # AirDrop Web
 
-A static browser-to-browser file sharing app for iOS, Android and Windows browsers.
+A browser-based AirDrop-style file transfer app for iPhone, Android and Windows.
 
-## Architecture
+## How it works
 
-- **Vercel** (or any static HTTPS host) serves the website only.
-- **WebRTC DataChannel** transfers file bytes directly between the two browsers.
-- **QR code / copy-paste** manually exchanges WebRTC offer and answer descriptions. No signaling server, database, login, or file-storage backend is used.
-- **STUN** helps browsers discover a direct network path.
-- **SHA-256** verifies each received file before offering its download.
+- **Vercel** hosts the static website.
+- **Six-digit pairing code:** one device creates a short-lived code; the other enters it.
+- **Supabase Auth + Realtime:** anonymous sign-in and private temporary signaling only. Realtime exchanges WebRTC connection descriptions, not file contents.
+- **WebRTC DataChannel:** transfers original file bytes directly between browsers over an encrypted peer connection.
+- **SHA-256:** verifies every received file before offering its download.
+- **STUN:** helps establish a direct network path. Some restrictive networks may need a TURN relay.
 
-## Deploy
+No email, password, QR code, or cloud file storage is required. Both browser tabs must remain open during pairing and transfer.
 
-Import this repository into Vercel and deploy it as a static site. No environment variables, database, server process, or build command are required. The root `index.html` is the site.
+## One-time Supabase setup
 
-Use HTTPS. Camera access for QR scanning requires a secure context (HTTPS or localhost).
+Project: `mwzxalwbbodocncbgswv`
 
-## Pair two devices
+1. Open [Supabase Authentication settings](https://supabase.com/dashboard/project/mwzxalwbbodocncbgswv/auth/providers) and enable **Allow anonymous sign-ins**.
+2. Open [Supabase SQL Editor](https://supabase.com/dashboard/project/mwzxalwbbodocncbgswv/sql/new).
+3. Run the complete SQL in `supabase/setup.sql`.
+4. Open [Supabase Realtime settings](https://supabase.com/dashboard/project/mwzxalwbbodocncbgswv/settings/realtime) and turn **Allow public access** OFF. This app uses private channels and the SQL above adds membership-based authorization.
+5. Keep the publishable key in the browser. Never put a Supabase secret/service-role key in this repository or frontend.
 
-1. Open the deployed website on both devices and keep both pages in the foreground.
-2. On device A, click **Create connection QR**.
-3. On device B, click **Scan offer QR** and scan the QR displayed by device A.
-4. Device B generates an **answer QR**. Show it to device A.
-5. On device A, click **Scan answer QR** and scan device B's answer.
-6. Wait until both pages show **Connected**, then select files and send.
+The pairing code expires after five minutes and can be used once. Failed code lookups are rate-limited per temporary anonymous user. Private Realtime policies allow only the two users assigned to a room to exchange signaling messages.
 
-If camera scanning is unavailable, use the copy/paste text boxes: copy the offer from device A into device B's offer text box and press **Create answer from offer**. Then copy the answer from device B into device A's answer text box and press **Connect using answer**. The QR flow is the intended path.
+## Deploy to Vercel
 
-## Privacy and limits
+Import this repository into Vercel as a static site:
 
-- File contents do not pass through Vercel or any application backend. They travel through an encrypted WebRTC data channel.
-- The QR code contains connection metadata (SDP and ICE candidates), not the files.
-- This version uses public STUN servers only. Some networks block direct peer-to-peer connectivity; those networks may need a TURN relay. Adding TURN means a relay service may carry encrypted traffic, so this version does not promise connectivity on every network.
-- QR scanning uses third-party browser libraries loaded from jsDelivr. The page itself is static.
-- Keep both browsers open during transfer. Mobile browsers may pause or terminate background tabs.
-- Browser memory and device limits affect very large transfers.
-- WebRTC transfers the original file bytes without image/video compression or conversion. SHA-256 is checked before the receiver offers a download.
-- Pair only with someone you trust. The QR exchange is the authentication step; do not share it publicly.
+- Framework preset: **Other**
+- Build command: leave empty
+- Output directory: `.`
+- No Node server or separate hosting service is required.
 
-## Troubleshooting
+The root `index.html` is the website. After the SQL and Auth settings are configured, deploy the latest commit and open the Vercel URL on both devices.
 
-- **Camera does not open:** allow camera permission and ensure the website is served over HTTPS. Alternatively use the copy/paste exchange.
-- **QR is too dense / does not scan:** use the copy/paste fallback.
-- **Connection stays pending:** try both devices on another network. Some NAT/firewall combinations require a TURN relay, which is intentionally not included in this no-backend setup.
-- **No connection after scanning:** make sure device A scans the answer QR from device B, not the offer QR again.
+## Pair and transfer
+
+1. Open the website on both devices.
+2. On device A, press **Create 6-digit code**.
+3. On device B, enter that code and press **Connect**.
+4. Wait until both show **Connected**.
+5. Choose files and send. The receiving device gets a download link after SHA-256 verification.
+
+## Privacy and limitations
+
+- File bytes are sent through WebRTC, not uploaded to Supabase or Vercel.
+- Supabase stores only a temporary pairing record (code hash, room ID and the two anonymous user IDs) so the six-digit code can find the right peer.
+- WebRTC encrypts the data channel. If a direct path cannot be established, a TURN relay would be needed; relay traffic is encrypted but may pass through that relay.
+- Keep the page in the foreground. Browser support for background receiving and native nearby-device discovery varies by platform.
+- Anonymous sign-in requires internet access. The app currently uses public STUN servers and does not include a TURN credential/service.
