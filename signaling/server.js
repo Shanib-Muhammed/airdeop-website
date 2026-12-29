@@ -8,7 +8,8 @@ const rooms = new Map();
 const attempts = new Map();
 
 const server = http.createServer((req, res) => {
-  if (req.url === "/health") {
+  const pathname = new URL(req.url, "http://localhost").pathname;
+  if (pathname === "/health") {
     res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" });
     return res.end(JSON.stringify({ ok: true, service: "airdrop-signaling" }));
   }
@@ -73,7 +74,7 @@ wss.on("connection", (ws, req) => {
     if (message.type === "join") {
       const code = String(message.code || "");
       const found = rooms.get(code);
-      if (!/^\d{6}$/.test(code) || !found || found.receiver || found.expiresAt < Date.now()) {
+      if (!/^\\d{6}$/.test(code) || !found || found.receiver || found.expiresAt < Date.now()) {
         return send(ws, "error", { message: "Code is invalid, expired, or already used." });
       }
       room = found;
