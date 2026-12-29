@@ -25,7 +25,7 @@ Use HTTPS. Camera access for QR scanning requires a secure context (HTTPS or loc
 5. On device A, click **Scan answer QR** and scan device B's answer.
 6. Wait until both pages show **Connected**, then select files and send.
 
-If camera scanning is unavailable, use the copy/paste text boxes: copy the offer from device A into device B's offer input (the input is shown after scanning; camera is the simplest path), and copy the answer from device B into device A's answer input. The QR flow is the intended path.
+If camera scanning is unavailable, use the copy/paste text boxes: copy the offer from device A into device B's offer text box and press **Create answer from offer**. Then copy the answer from device B into device A's answer text box and press **Connect using answer**. The QR flow is the intended path.
 
 ## Privacy and limits
 
