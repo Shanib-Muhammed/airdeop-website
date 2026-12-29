@@ -1,42 +1,46 @@
 # AirDrop Web
 
-A real browser-to-browser file transfer application for Android, iOS and Windows browsers.
+A static browser-to-browser file sharing app for iOS, Android and Windows browsers.
 
-## What works
+## Architecture
 
-- A Node.js + Socket.IO signaling server creates temporary six-digit rooms.
-- A second browser joins with the code; the server connects the two peers.
-- Files are transferred using a WebRTC DataChannel (peer-to-peer where the network permits).
-- The signaling server does **not** receive file bytes.
-- Files are chunked, transferred with backpressure, reconstructed under their original filename/MIME type, and checked using SHA-256 before being offered for download.
-- Multiple files, drag-and-drop, progress and connection status.
+- **Vercel** (or any static HTTPS host) serves the website only.
+- **WebRTC DataChannel** transfers file bytes directly between the two browsers.
+- **QR code / copy-paste** manually exchanges WebRTC offer and answer descriptions. No signaling server, database, login, or file-storage backend is used.
+- **STUN** helps browsers discover a direct network path.
+- **SHA-256** verifies each received file before offering its download.
 
-## Run it
+## Deploy
 
-Requirements: Node.js 20 or newer.
+Import this repository into Vercel and deploy it as a static site. No environment variables, database, server process, or build command are required. The root `index.html` is the site.
 
-```bash
-npm install
-npm start
-```
+Use HTTPS. Camera access for QR scanning requires a secure context (HTTPS or localhost).
 
-Open `http://localhost:3000` in two browser windows or two devices that can reach the server. On device A choose **Create receiving / sharing room**. On device B enter the six-digit code and choose **Join**. Once connected, select files on either device and press **Send selected files**. The receiver downloads each verified file.
+## Pair two devices
 
-For two phones/computers on the same Wi-Fi, run the server on a computer and open its LAN address (for example `http://192.168.1.20:3000`) on both devices. Allow the server through the computer firewall. This is local-network operation; internet access is not needed for the signaling path when both devices can reach the local server. Browser WebRTC support and local-network permissions vary by platform.
+1. Open the deployed website on both devices and keep both pages in the foreground.
+2. On device A, click **Create connection QR**.
+3. On device B, click **Scan offer QR** and scan the QR displayed by device A.
+4. Device B generates an **answer QR**. Show it to device A.
+5. On device A, click **Scan answer QR** and scan device B's answer.
+6. Wait until both pages show **Connected**, then select files and send.
 
-## Deployment
+If camera scanning is unavailable, use the copy/paste text boxes: copy the offer from device A into device B's offer input (the input is shown after scanning; camera is the simplest path), and copy the answer from device B into device A's answer input. The QR flow is the intended path.
 
-Deploy as a **long-running Node.js service** on a host that supports WebSocket/Socket.IO connections (for example Render, Railway, Fly.io, or a VPS). Set the start command to `npm start`. Do not deploy this Socket.IO server as a static-only site or ordinary serverless function. Use HTTPS in production.
+## Privacy and limits
 
-## Important platform and network limitations
+- File contents do not pass through Vercel or any application backend. They travel through an encrypted WebRTC data channel.
+- The QR code contains connection metadata (SDP and ICE candidates), not the files.
+- This version uses public STUN servers only. Some networks block direct peer-to-peer connectivity; those networks may need a TURN relay. Adding TURN means a relay service may carry encrypted traffic, so this version does not promise connectivity on every network.
+- QR scanning uses third-party browser libraries loaded from jsDelivr. The page itself is static.
+- Keep both browsers open during transfer. Mobile browsers may pause or terminate background tabs.
+- Browser memory and device limits affect very large transfers.
+- WebRTC transfers the original file bytes without image/video compression or conversion. SHA-256 is checked before the receiver offers a download.
+- Pair only with someone you trust. The QR exchange is the authentication step; do not share it publicly.
 
-- Browser pages cannot provide universal AirDrop-style automatic discovery. This implementation uses a six-digit pairing code and a live signaling service.
-- WebRTC uses STUN to attempt direct connectivity. Some networks require a TURN relay; configure a TURN service in `rtcConfig.iceServers` in `index.html` for reliable connectivity behind restrictive NATs. TURN relays encrypted WebRTC packets but consumes relay bandwidth.
-- iOS Safari must remain open during transfers; background transfer is not guaranteed. Large transfers depend on browser memory and device limits.
-- A browser website cannot receive files in the background or integrate with the native AirDrop share sheet like a native app.
-- The transfer preserves file bytes; SHA-256 is checked before marking a file verified. If the hash fails, the receiver does not offer the file as successful.
-- The six-digit room code is temporary and intended for two devices. Share it only with the intended recipient.
+## Troubleshooting
 
-## Security notes
-
-Use HTTPS for public deployment. Pairing rooms are temporary and in-memory; restarting the service clears them. For a public production service, add rate limits, abuse protection, room expiry, authentication/consent UX, TURN credentials and operational monitoring. Do not expose the signaling server without these protections to an untrusted large audience.
+- **Camera does not open:** allow camera permission and ensure the website is served over HTTPS. Alternatively use the copy/paste exchange.
+- **QR is too dense / does not scan:** use the copy/paste fallback.
+- **Connection stays pending:** try both devices on another network. Some NAT/firewall combinations require a TURN relay, which is intentionally not included in this no-backend setup.
+- **No connection after scanning:** make sure device A scans the answer QR from device B, not the offer QR again.
